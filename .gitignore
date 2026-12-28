@@ -1,0 +1,25 @@
+# Quarto build output (published to gh-pages by CI, never committed here)
+_site/
+.quarto/
+# Keep _freeze/: it stores executed page output so CI never needs Redis.
+!_freeze/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# Secrets: never commit these
+.env
+*.env.local
+*.secret.env
+secrets/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+
+/.quarto/
+**/*.quarto_ipynb

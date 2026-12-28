@@ -1,0 +1,22 @@
+---
+title: "Redis Research"
+description: "Small, reproducible Redis experiments. Each topic runs on its own in Docker and keeps its raw results as CSV."
+listing:
+  contents: "topics/*/index.qmd"
+  type: table
+  sort: "date desc"
+  fields: [title, description, status, date, categories]
+  field-display-names:
+    status: "Status"
+  categories: true
+---
+
+Each topic asks one question about Redis, runs it in its own Docker project,
+and saves the raw measurements as CSV in the topic's `results/` folder.
+Numbers on these pages come only from those files. If a topic has no files yet,
+it says **Not measured yet**.
+
+Status meanings: **planned** (written, not run yet), **running** (measurements
+in progress), **done** (finished and written up).
+
+## Topics

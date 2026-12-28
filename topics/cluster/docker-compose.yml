@@ -1,0 +1,38 @@
+# Cluster: 6 nodes (3 primaries + 3 replicas once ./run.sh up creates the
+# cluster), plus a benchmark client.
+# Project name is set by run.sh (redis-research-cluster); no ports are
+# published. Versions and limits come from shared/versions.env.
+
+x-redis: &redis
+  image: ${REDIS_IMAGE:?run through ./run.sh so shared/versions.env is loaded}
+  cpus: ${REDIS_CPUS}
+  mem_limit: ${REDIS_MEMORY}
+  command: ["redis-server", "--save", "", "--appendonly", "no",
+            "--maxmemory", "${REDIS_MAXMEMORY}",
+            "--cluster-enabled", "yes",
+            "--cluster-config-file", "nodes.conf",
+            "--cluster-node-timeout", "5000",
+            # Redis 8.12 refuses to start a cluster node without TLS on the
+            # cluster bus unless this is set. Safe here only because the
+            # bus is on a private Docker network with no published ports.
+            "--cluster-bus-port-protected-mode", "no"]
+  healthcheck:
+    test: ["CMD", "redis-cli", "ping"]
+    interval: 2s
+    timeout: 2s
+    retries: 15
+
+services:
+  redis-node-1: *redis
+  redis-node-2: *redis
+  redis-node-3: *redis
+  redis-node-4: *redis
+  redis-node-5: *redis
+  redis-node-6: *redis
+
+  # Benchmark client, separate from the servers. Only started by ./run.sh bench.
+  bench:
+    image: ${REDIS_IMAGE}
+    profiles: ["tools"]
+    cpus: ${BENCH_CPUS}
+    mem_limit: ${BENCH_MEMORY}

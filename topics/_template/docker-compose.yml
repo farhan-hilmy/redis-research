@@ -1,0 +1,27 @@
+# Template: one Redis server plus a benchmark client.
+# Project name is set by run.sh (redis-research-<topic>); no ports are
+# published, so topics can never clash with each other.
+# Versions and limits come from shared/versions.env.
+
+x-redis: &redis
+  image: ${REDIS_IMAGE:?run through ./run.sh so shared/versions.env is loaded}
+  cpus: ${REDIS_CPUS}
+  mem_limit: ${REDIS_MEMORY}
+  healthcheck:
+    test: ["CMD", "redis-cli", "ping"]
+    interval: 2s
+    timeout: 2s
+    retries: 15
+
+services:
+  redis:
+    <<: *redis
+    command: ["redis-server", "--save", "", "--appendonly", "no",
+              "--maxmemory", "${REDIS_MAXMEMORY}"]
+
+  # Benchmark client, separate from the servers. Only started by ./run.sh bench.
+  bench:
+    image: ${REDIS_IMAGE}
+    profiles: ["tools"]
+    cpus: ${BENCH_CPUS}
+    mem_limit: ${BENCH_MEMORY}

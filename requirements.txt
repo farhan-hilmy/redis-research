@@ -1,0 +1,5 @@
+# Needed only to render pages (read CSVs, draw charts). Not needed to run Redis.
+jupyter
+pandas
+matplotlib
+tabulate

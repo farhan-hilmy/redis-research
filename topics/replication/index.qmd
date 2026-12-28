@@ -1,0 +1,110 @@
+---
+title: "Replication: 1 primary, 2 replicas"
+description: "Does a 1-primary, 2-replica setup come up healthy, and how do short write (primary) and read (replica) benchmarks look on small, fixed resources?"
+date: "2026-12-28"
+categories: [redis, replication]
+status: running   # planned | running | done
+resources:
+  - "results/*.csv"
+---
+
+```{python}
+#| include: false
+import sys
+sys.path.insert(0, "../../shared/benchmark")
+import report
+```
+
+**Status:** {{< meta status >}}
+
+## Question
+
+With one primary and two replicas, each limited to the CPU and memory in
+`shared/versions.env`:
+
+1. Do both replicas connect and stay in sync (link `up`)?
+2. What throughput and latency does a short `SET` benchmark on the primary and
+   a short `GET` benchmark on a replica show?
+3. Right after the write benchmark, how far apart are the primary's and the
+   replicas' replication offsets?
+
+## Background
+
+Redis replication lets replica instances be exact copies of a primary. By
+default it is asynchronous: the primary does not wait for replicas to confirm
+each write. Replicas are read-only by default, and a replica that briefly
+loses its link tries a partial resynchronization using the replication ID and
+offset [@redis-replication]. The `INFO replication` section reports each
+node's role, the number of connected replicas, the link status and the
+replication offsets used in this topic [@redis-cmd-info].
+
+## Setup
+
+Run everything from this folder:
+
+```bash
+./run.sh up      # start, wait until healthy and both replicas are synced
+./run.sh bench   # health check + short benchmarks, saves CSV to results/
+./run.sh down    # stop and clean up
+```
+
+Docker project name: `redis-research-replication`. Image and resource limits
+come from `shared/versions.env`; benchmark size from `shared/benchmark/bench.env`.
+Persistence is off (`--save ""`, `--appendonly no`). No ports are published:
+the benchmark runs from a separate `bench` container on the same Docker network.
+
+```{python}
+#| output: asis
+report.show_file("docker-compose.yml")
+```
+
+## Method
+
+1. `./run.sh up` starts the three servers and waits until both replicas
+   report `master_link_status:up`.
+2. The health check requires `role:master` and `connected_slaves:2` on the
+   primary and `role:slave` with link `up` on each replica. It saves the raw
+   `INFO server replication` output of every node to `results/health-*.csv`.
+3. `redis-benchmark` [@redis-benchmark] runs from the `bench` container:
+   `SET` against `primary`, then `GET` against `replica-1`. Raw CSV output goes
+   to `results/bench-*.csv`.
+4. Straight after the benchmarks, a second `INFO replication` snapshot
+   (`after-bench`) records the replication offsets.
+
+## Results
+
+### Benchmarks
+
+```{python}
+#| output: asis
+report.benchmarks()
+```
+
+```{python}
+report.plot_benchmarks()
+```
+
+### Replication state
+
+```{python}
+#| output: asis
+report.health(keys=["engine", "role","redis_version", "connected_slaves",
+                    "master_link_status", "master_repl_offset", "slave_repl_offset"])
+```
+
+<!-- Describe only what the CSV files show. Never add numbers that are not in results/. -->
+
+## Limitations
+
+- All containers and the benchmark client share one machine. Docker Desktop
+  on Windows also runs containers inside a VM, so numbers are not comparable
+  to dedicated servers.
+- Runs are short (see `shared/benchmark/bench.env`) and not repeated yet, so
+  there is no measure of run-to-run variation.
+- Persistence is disabled. With RDB or AOF enabled, results can differ.
+- An offset snapshot is a single moment. It is not a continuous lag measurement.
+
+## References
+
+::: {#refs}
+:::

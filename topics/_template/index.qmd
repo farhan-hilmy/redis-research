@@ -1,0 +1,74 @@
+---
+title: "__TITLE__"
+description: "One sentence: what this topic tries to find out."
+date: "__DATE__"
+categories: [redis]
+status: planned   # planned | running | done
+resources:
+  - "results/*.csv"
+---
+
+```{python}
+#| include: false
+import sys
+sys.path.insert(0, "../../shared/benchmark")
+import report
+```
+
+**Status:** {{< meta status >}}
+
+## Question
+
+<!-- One precise question this topic answers. -->
+Not written yet.
+
+## Background
+
+<!-- What the official docs say. Cite real sources only, e.g. [@redis-benchmark]. -->
+Not written yet.
+
+## Setup
+
+Run everything from this folder:
+
+```bash
+./run.sh up      # start and wait until healthy
+./run.sh bench   # health check + short benchmark, saves CSV to results/
+./run.sh down    # stop and clean up
+```
+
+Docker project name: `redis-research-<this folder name>`. Image and resource
+limits come from `shared/versions.env`.
+
+```{python}
+#| output: asis
+report.show_file("docker-compose.yml")
+```
+
+## Method
+
+<!-- What is measured, how, how many times, and what counts as an answer. -->
+Not written yet.
+
+## Results
+
+```{python}
+#| output: asis
+report.benchmarks()
+```
+
+```{python}
+report.plot_benchmarks()
+```
+
+<!-- Describe only what the CSV files show. Never add numbers that are not in results/. -->
+
+## Limitations
+
+<!-- What could make these results wrong or not general. -->
+Not written yet.
+
+## References
+
+::: {#refs}
+:::

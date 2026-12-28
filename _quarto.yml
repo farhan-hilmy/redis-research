@@ -1,0 +1,38 @@
+project:
+  type: website
+  output-dir: _site
+  # Render the home page and every topic. Folders starting with "_"
+  # (like topics/_template) are never rendered.
+  render:
+    - index.qmd
+    - "topics/*/index.qmd"
+    - "!topics/_*/"
+
+execute:
+  # Re-run a page's code only when its source changes; saved output goes
+  # to _freeze/ (committed), so CI never needs Redis or to re-run code.
+  freeze: auto
+  echo: false
+
+website:
+  title: "Redis Research"
+  site-url: "https://farhan-hilmy.github.io/redis-research/"
+  repo-url: "https://github.com/farhan-hilmy/redis-research"
+  page-navigation: true
+  sidebar:
+    style: docked
+    search: true
+    contents:
+      - text: Home
+        href: index.qmd
+      - section: Topics
+        # Built automatically: every topics/<name>/index.qmd appears here.
+        contents: "topics/*/index.qmd"
+
+bibliography: shared/references.bib
+
+format:
+  html:
+    theme: cosmo
+    toc: true
+    link-external-newwindow: true

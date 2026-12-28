@@ -1,0 +1,42 @@
+# Replication: 1 primary, 2 replicas, plus a benchmark client.
+# Project name is set by run.sh (redis-research-replication); no ports are
+# published. Versions and limits come from shared/versions.env.
+
+x-redis: &redis
+  image: ${REDIS_IMAGE:?run through ./run.sh so shared/versions.env is loaded}
+  cpus: ${REDIS_CPUS}
+  mem_limit: ${REDIS_MEMORY}
+  healthcheck:
+    test: ["CMD", "redis-cli", "ping"]
+    interval: 2s
+    timeout: 2s
+    retries: 15
+
+services:
+  primary:
+    <<: *redis
+    command: ["redis-server", "--save", "", "--appendonly", "no",
+              "--maxmemory", "${REDIS_MAXMEMORY}"]
+
+  replica-1:
+    <<: *redis
+    command: ["redis-server", "--save", "", "--appendonly", "no",
+              "--maxmemory", "${REDIS_MAXMEMORY}",
+              "--replicaof", "primary", "6379"]
+    depends_on:
+      primary: { condition: service_healthy }
+
+  replica-2:
+    <<: *redis
+    command: ["redis-server", "--save", "", "--appendonly", "no",
+              "--maxmemory", "${REDIS_MAXMEMORY}",
+              "--replicaof", "primary", "6379"]
+    depends_on:
+      primary: { condition: service_healthy }
+
+  # Benchmark client, separate from the servers. Only started by ./run.sh bench.
+  bench:
+    image: ${REDIS_IMAGE}
+    profiles: ["tools"]
+    cpus: ${BENCH_CPUS}
+    mem_limit: ${BENCH_MEMORY}

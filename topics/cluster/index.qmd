@@ -1,0 +1,114 @@
+---
+title: "Cluster: 3 primaries, 3 replicas"
+description: "Does a 6-node Redis Cluster (3 primaries, 1 replica each) form correctly, and how does a short cluster-mode SET/GET benchmark look on small, fixed resources?"
+date: "2026-12-28"
+categories: [redis, cluster]
+status: running   # planned | running | done
+resources:
+  - "results/*.csv"
+---
+
+```{python}
+#| include: false
+import sys
+sys.path.insert(0, "../../shared/benchmark")
+import report
+```
+
+**Status:** {{< meta status >}}
+
+## Question
+
+With six nodes, each limited to the CPU and memory in `shared/versions.env`:
+
+1. Does `redis-cli --cluster create --cluster-replicas 1` form a healthy cluster
+   with 3 primaries, 3 replicas and all 16384 slots covered?
+2. What throughput and latency does a short cluster-aware `SET`/`GET`
+   benchmark show?
+
+## Background
+
+Redis Cluster splits the key space into 16384 hash slots, and each primary
+serves a subset of them. Clients are redirected to the node that owns a key's
+slot, and a replica can be promoted if its primary fails
+[@redis-cluster-scaling; @redis-cluster-spec]. Replication inside a cluster is
+asynchronous, so the cluster does not guarantee strong consistency
+[@redis-cluster-scaling]. `CLUSTER INFO` reports the cluster state and how
+many slots are assigned and healthy [@redis-cmd-cluster-info].
+
+## Setup
+
+Run everything from this folder:
+
+```bash
+./run.sh up      # start 6 nodes, create the cluster, wait until state is ok
+./run.sh bench   # health check + short benchmark, saves CSV to results/
+./run.sh down    # stop and clean up
+```
+
+Docker project name: `redis-research-cluster`. Image and resource limits come
+from `shared/versions.env`; benchmark size from `shared/benchmark/bench.env`.
+Persistence is off. No ports are published: the benchmark runs from a
+separate `bench` container on the same Docker network.
+
+Observed while setting up (not from the docs): with `redis:8.12.2`, a
+cluster-enabled node exits at startup with *"cluster-bus-port-protected-mode is
+enabled but tls-cluster is disabled"* unless you set either `tls-cluster yes`
+or `cluster-bus-port-protected-mode no`. This topic uses
+`cluster-bus-port-protected-mode no`. That is acceptable only because the
+cluster bus is on a private Docker network that no other host can reach.
+
+```{python}
+#| output: asis
+report.show_file("docker-compose.yml")
+```
+
+## Method
+
+1. `./run.sh up` starts six cluster-enabled nodes, looks up their IP
+   addresses, and runs `redis-cli --cluster create ... --cluster-replicas 1`.
+   It waits until `cluster_state:ok` and three nodes have the replica role.
+2. The health check requires `cluster_state:ok`, `cluster_slots_ok:16384`,
+   3 primaries and 3 replicas (from `CLUSTER NODES`). It saves raw
+   `CLUSTER INFO` and each node's `INFO server replication` to
+   `results/health-*.csv`.
+3. `redis-benchmark --cluster -r 100000` [@redis-benchmark] runs `SET` and
+   `GET` from the `bench` container. Random keys spread the load across slots,
+   and so across all three primaries. Raw CSV output goes to `results/bench-*.csv`.
+
+## Results
+
+### Benchmarks
+
+```{python}
+#| output: asis
+report.benchmarks()
+```
+
+```{python}
+report.plot_benchmarks()
+```
+
+### Cluster state
+
+```{python}
+#| output: asis
+report.health(keys=["engine", "cluster_state","cluster_slots_assigned", "cluster_slots_ok",
+                    "cluster_known_nodes", "cluster_size", "role", "redis_version"])
+```
+
+<!-- Describe only what the CSV files show. Never add numbers that are not in results/. -->
+
+## Limitations
+
+- All six nodes and the benchmark client share one machine (inside the Docker
+  Desktop VM on Windows), so the cluster gives no real extra hardware. Results
+  show cluster overhead and behaviour, not real scaling.
+- Runs are short and not repeated yet, so there is no measure of variation.
+- Failover is not tested in this topic.
+- Persistence is disabled.
+
+## References
+
+::: {#refs}
+:::
