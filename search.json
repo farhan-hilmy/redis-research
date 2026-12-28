@@ -1,0 +1,198 @@
+[
+  {
+    "objectID": "topics/replication/index.html",
+    "href": "topics/replication/index.html",
+    "title": "Replication: 1 primary, 2 replicas",
+    "section": "",
+    "text": "Status: running",
+    "crumbs": [
+      "Topics",
+      "Replication: 1 primary, 2 replicas"
+    ]
+  },
+  {
+    "objectID": "topics/replication/index.html#question",
+    "href": "topics/replication/index.html#question",
+    "title": "Replication: 1 primary, 2 replicas",
+    "section": "Question",
+    "text": "Question\nWith one primary and two replicas, each limited to the CPU and memory in shared/versions.env:\n\nDo both replicas connect and stay in sync (link up)?\nWhat throughput and latency does a short SET benchmark on the primary and a short GET benchmark on a replica show?\nRight after the write benchmark, how far apart are the primary’s and the replicas’ replication offsets?",
+    "crumbs": [
+      "Topics",
+      "Replication: 1 primary, 2 replicas"
+    ]
+  },
+  {
+    "objectID": "topics/replication/index.html#background",
+    "href": "topics/replication/index.html#background",
+    "title": "Replication: 1 primary, 2 replicas",
+    "section": "Background",
+    "text": "Background\nRedis replication lets replica instances be exact copies of a primary. By default it is asynchronous: the primary does not wait for replicas to confirm each write. Replicas are read-only by default, and a replica that briefly loses its link tries a partial resynchronization using the replication ID and offset (Redis Ltd., n.d.-c). The INFO replication section reports each node’s role, the number of connected replicas, the link status and the replication offsets used in this topic (Redis Ltd., n.d.-a).",
+    "crumbs": [
+      "Topics",
+      "Replication: 1 primary, 2 replicas"
+    ]
+  },
+  {
+    "objectID": "topics/replication/index.html#setup",
+    "href": "topics/replication/index.html#setup",
+    "title": "Replication: 1 primary, 2 replicas",
+    "section": "Setup",
+    "text": "Setup\nRun everything from this folder:\n./run.sh up      # start, wait until healthy and both replicas are synced\n./run.sh bench   # health check + short benchmarks, saves CSV to results/\n./run.sh down    # stop and clean up\nDocker project name: redis-research-replication. Image and resource limits come from shared/versions.env; benchmark size from shared/benchmark/bench.env. Persistence is off (--save \"\", --appendonly no). No ports are published: the benchmark runs from a separate bench container on the same Docker network.\n# Replication: 1 primary, 2 replicas, plus a benchmark client.\n# Project name is set by run.sh (redis-research-replication); no ports are\n# published. Versions and limits come from shared/versions.env.\n\nx-redis: &redis\n  image: ${REDIS_IMAGE:?run through ./run.sh so shared/versions.env is loaded}\n  cpus: ${REDIS_CPUS}\n  mem_limit: ${REDIS_MEMORY}\n  healthcheck:\n    test: [\"CMD\", \"redis-cli\", \"ping\"]\n    interval: 2s\n    timeout: 2s\n    retries: 15\n\nservices:\n  primary:\n    &lt;&lt;: *redis\n    command: [\"redis-server\", \"--save\", \"\", \"--appendonly\", \"no\",\n              \"--maxmemory\", \"${REDIS_MAXMEMORY}\"]\n\n  replica-1:\n    &lt;&lt;: *redis\n    command: [\"redis-server\", \"--save\", \"\", \"--appendonly\", \"no\",\n              \"--maxmemory\", \"${REDIS_MAXMEMORY}\",\n              \"--replicaof\", \"primary\", \"6379\"]\n    depends_on:\n      primary: { condition: service_healthy }\n\n  replica-2:\n    &lt;&lt;: *redis\n    command: [\"redis-server\", \"--save\", \"\", \"--appendonly\", \"no\",\n              \"--maxmemory\", \"${REDIS_MAXMEMORY}\",\n              \"--replicaof\", \"primary\", \"6379\"]\n    depends_on:\n      primary: { condition: service_healthy }\n\n  # Benchmark client, separate from the servers. Only started by ./run.sh bench.\n  bench:\n    image: ${REDIS_IMAGE}\n    profiles: [\"tools\"]\n    cpus: ${BENCH_CPUS}\n    mem_limit: ${BENCH_MEMORY}",
+    "crumbs": [
+      "Topics",
+      "Replication: 1 primary, 2 replicas"
+    ]
+  },
+  {
+    "objectID": "topics/replication/index.html#method",
+    "href": "topics/replication/index.html#method",
+    "title": "Replication: 1 primary, 2 replicas",
+    "section": "Method",
+    "text": "Method\n\n./run.sh up starts the three servers and waits until both replicas report master_link_status:up.\nThe health check requires role:master and connected_slaves:2 on the primary and role:slave with link up on each replica. It saves the raw INFO server replication output of every node to results/health-*.csv.\nredis-benchmark (Redis Ltd., n.d.-b) runs from the bench container: SET against primary, then GET against replica-1. Raw CSV output goes to results/bench-*.csv.\nStraight after the benchmarks, a second INFO replication snapshot (after-bench) records the replication offsets.",
+    "crumbs": [
+      "Topics",
+      "Replication: 1 primary, 2 replicas"
+    ]
+  },
+  {
+    "objectID": "topics/replication/index.html#results",
+    "href": "topics/replication/index.html#results",
+    "title": "Replication: 1 primary, 2 replicas",
+    "section": "Results",
+    "text": "Results\n\nBenchmarks\nLatest run 20261228T054109Z (2026-12-28T05:41:09Z), image redis:8.12.2-trixie, engine Podman Engine 6.0.2, 20,000 requests, 20 clients, 64-byte values. Latencies in milliseconds.\n\n\n\n\n\n\n\n\n\n\n\n\n\nscenario\ntest\nrps\navg_latency_ms\np50_latency_ms\np95_latency_ms\np99_latency_ms\nmax_latency_ms\n\n\n\n\nprimary-write\nSET\n17,667.850\n0.988\n0.351\n1.207\n26.783\n57.023\n\n\nreplica-read\nGET\n23,337.220\n0.667\n0.263\n1.087\n6.039\n39.263\n\n\n\nRaw data (1 run(s)):\n\n20261228T054109Z: bench-20261228T054109Z-primary-write.csv, bench-20261228T054109Z-replica-read.csv\n\n\n\n\n\n\n\n\n\n\n\n\nReplication state\nSnapshot after-bench from run 20261228T054109Z (2026-12-28T05:41:09Z):\n\n\n\n\n\n\n\n\n\n\n\n\n\nnode\nengine\nrole\nredis_version\nconnected_slaves\nmaster_link_status\nmaster_repl_offset\nslave_repl_offset\n\n\n\n\nhost\nPodman Engine 6.0.2\n\n\n\n\n\n\n\n\nprimary\n\nmaster\n8.12.2\n2\n\n2140401\n\n\n\nreplica-1\n\nslave\n8.12.2\n0\nup\n2140401\n2140401\n\n\nreplica-2\n\nslave\n8.12.2\n0\nup\n2140401\n2140401\n\n\n\nSnapshot check from run 20261228T054109Z (2026-12-28T05:41:09Z):\n\n\n\n\n\n\n\n\n\n\n\n\n\nnode\nengine\nrole\nredis_version\nconnected_slaves\nmaster_link_status\nmaster_repl_offset\nslave_repl_offset\n\n\n\n\nhost\nPodman Engine 6.0.2\n\n\n\n\n\n\n\n\nprimary\n\nmaster\n8.12.2\n2\n\n350\n\n\n\nreplica-1\n\nslave\n8.12.2\n0\nup\n350\n350\n\n\nreplica-2\n\nslave\n8.12.2\n0\nup\n350\n350",
+    "crumbs": [
+      "Topics",
+      "Replication: 1 primary, 2 replicas"
+    ]
+  },
+  {
+    "objectID": "topics/replication/index.html#limitations",
+    "href": "topics/replication/index.html#limitations",
+    "title": "Replication: 1 primary, 2 replicas",
+    "section": "Limitations",
+    "text": "Limitations\n\nAll containers and the benchmark client share one machine. Docker Desktop on Windows also runs containers inside a VM, so numbers are not comparable to dedicated servers.\nRuns are short (see shared/benchmark/bench.env) and not repeated yet, so there is no measure of run-to-run variation.\nPersistence is disabled. With RDB or AOF enabled, results can differ.\nAn offset snapshot is a single moment. It is not a continuous lag measurement.",
+    "crumbs": [
+      "Topics",
+      "Replication: 1 primary, 2 replicas"
+    ]
+  },
+  {
+    "objectID": "topics/replication/index.html#references",
+    "href": "topics/replication/index.html#references",
+    "title": "Replication: 1 primary, 2 replicas",
+    "section": "References",
+    "text": "References\n\n\nRedis Ltd. n.d.-a. INFO. Redis command reference. Accessed December 28, 2026. https://redis.io/docs/latest/commands/info/.\n\n\nRedis Ltd. n.d.-b. Redis Benchmark. Redis documentation. Accessed December 28, 2026. https://redis.io/docs/latest/operate/oss_and_stack/management/optimization/benchmarks/.\n\n\nRedis Ltd. n.d.-c. Redis Replication. Redis documentation. Accessed December 28, 2026. https://redis.io/docs/latest/operate/oss_and_stack/management/replication/.",
+    "crumbs": [
+      "Topics",
+      "Replication: 1 primary, 2 replicas"
+    ]
+  },
+  {
+    "objectID": "index.html",
+    "href": "index.html",
+    "title": "Redis Research",
+    "section": "",
+    "text": "Each topic asks one question about Redis, runs it in its own Docker project, and saves the raw measurements as CSV in the topic’s results/ folder. Numbers on these pages come only from those files. If a topic has no files yet, it says Not measured yet.\nStatus meanings: planned (written, not run yet), running (measurements in progress), done (finished and written up).",
+    "crumbs": [
+      "Home"
+    ]
+  },
+  {
+    "objectID": "index.html#topics",
+    "href": "index.html#topics",
+    "title": "Redis Research",
+    "section": "Topics",
+    "text": "Topics",
+    "crumbs": [
+      "Home"
+    ]
+  },
+  {
+    "objectID": "topics/cluster/index.html",
+    "href": "topics/cluster/index.html",
+    "title": "Cluster: 3 primaries, 3 replicas",
+    "section": "",
+    "text": "Status: running",
+    "crumbs": [
+      "Topics",
+      "Cluster: 3 primaries, 3 replicas"
+    ]
+  },
+  {
+    "objectID": "topics/cluster/index.html#question",
+    "href": "topics/cluster/index.html#question",
+    "title": "Cluster: 3 primaries, 3 replicas",
+    "section": "Question",
+    "text": "Question\nWith six nodes, each limited to the CPU and memory in shared/versions.env:\n\nDoes redis-cli --cluster create --cluster-replicas 1 form a healthy cluster with 3 primaries, 3 replicas and all 16384 slots covered?\nWhat throughput and latency does a short cluster-aware SET/GET benchmark show?",
+    "crumbs": [
+      "Topics",
+      "Cluster: 3 primaries, 3 replicas"
+    ]
+  },
+  {
+    "objectID": "topics/cluster/index.html#background",
+    "href": "topics/cluster/index.html#background",
+    "title": "Cluster: 3 primaries, 3 replicas",
+    "section": "Background",
+    "text": "Background\nRedis Cluster splits the key space into 16384 hash slots, and each primary serves a subset of them. Clients are redirected to the node that owns a key’s slot, and a replica can be promoted if its primary fails (Redis Ltd., n.d.-d, n.d.-c). Replication inside a cluster is asynchronous, so the cluster does not guarantee strong consistency (Redis Ltd., n.d.-d). CLUSTER INFO reports the cluster state and how many slots are assigned and healthy (Redis Ltd., n.d.-a).",
+    "crumbs": [
+      "Topics",
+      "Cluster: 3 primaries, 3 replicas"
+    ]
+  },
+  {
+    "objectID": "topics/cluster/index.html#setup",
+    "href": "topics/cluster/index.html#setup",
+    "title": "Cluster: 3 primaries, 3 replicas",
+    "section": "Setup",
+    "text": "Setup\nRun everything from this folder:\n./run.sh up      # start 6 nodes, create the cluster, wait until state is ok\n./run.sh bench   # health check + short benchmark, saves CSV to results/\n./run.sh down    # stop and clean up\nDocker project name: redis-research-cluster. Image and resource limits come from shared/versions.env; benchmark size from shared/benchmark/bench.env. Persistence is off. No ports are published: the benchmark runs from a separate bench container on the same Docker network.\nObserved while setting up (not from the docs): with redis:8.12.2, a cluster-enabled node exits at startup with “cluster-bus-port-protected-mode is enabled but tls-cluster is disabled” unless you set either tls-cluster yes or cluster-bus-port-protected-mode no. This topic uses cluster-bus-port-protected-mode no. That is acceptable only because the cluster bus is on a private Docker network that no other host can reach.\n# Cluster: 6 nodes (3 primaries + 3 replicas once ./run.sh up creates the\n# cluster), plus a benchmark client.\n# Project name is set by run.sh (redis-research-cluster); no ports are\n# published. Versions and limits come from shared/versions.env.\n\nx-redis: &redis\n  image: ${REDIS_IMAGE:?run through ./run.sh so shared/versions.env is loaded}\n  cpus: ${REDIS_CPUS}\n  mem_limit: ${REDIS_MEMORY}\n  command: [\"redis-server\", \"--save\", \"\", \"--appendonly\", \"no\",\n            \"--maxmemory\", \"${REDIS_MAXMEMORY}\",\n            \"--cluster-enabled\", \"yes\",\n            \"--cluster-config-file\", \"nodes.conf\",\n            \"--cluster-node-timeout\", \"5000\",\n            # Redis 8.12 refuses to start a cluster node without TLS on the\n            # cluster bus unless this is set. Safe here only because the\n            # bus is on a private Docker network with no published ports.\n            \"--cluster-bus-port-protected-mode\", \"no\"]\n  healthcheck:\n    test: [\"CMD\", \"redis-cli\", \"ping\"]\n    interval: 2s\n    timeout: 2s\n    retries: 15\n\nservices:\n  redis-node-1: *redis\n  redis-node-2: *redis\n  redis-node-3: *redis\n  redis-node-4: *redis\n  redis-node-5: *redis\n  redis-node-6: *redis\n\n  # Benchmark client, separate from the servers. Only started by ./run.sh bench.\n  bench:\n    image: ${REDIS_IMAGE}\n    profiles: [\"tools\"]\n    cpus: ${BENCH_CPUS}\n    mem_limit: ${BENCH_MEMORY}",
+    "crumbs": [
+      "Topics",
+      "Cluster: 3 primaries, 3 replicas"
+    ]
+  },
+  {
+    "objectID": "topics/cluster/index.html#method",
+    "href": "topics/cluster/index.html#method",
+    "title": "Cluster: 3 primaries, 3 replicas",
+    "section": "Method",
+    "text": "Method\n\n./run.sh up starts six cluster-enabled nodes, looks up their IP addresses, and runs redis-cli --cluster create ... --cluster-replicas 1. It waits until cluster_state:ok and three nodes have the replica role.\nThe health check requires cluster_state:ok, cluster_slots_ok:16384, 3 primaries and 3 replicas (from CLUSTER NODES). It saves raw CLUSTER INFO and each node’s INFO server replication to results/health-*.csv.\nredis-benchmark --cluster -r 100000 (Redis Ltd., n.d.-b) runs SET and GET from the bench container. Random keys spread the load across slots, and so across all three primaries. Raw CSV output goes to results/bench-*.csv.",
+    "crumbs": [
+      "Topics",
+      "Cluster: 3 primaries, 3 replicas"
+    ]
+  },
+  {
+    "objectID": "topics/cluster/index.html#results",
+    "href": "topics/cluster/index.html#results",
+    "title": "Cluster: 3 primaries, 3 replicas",
+    "section": "Results",
+    "text": "Results\n\nBenchmarks\nLatest run 20261228T061415Z (2026-12-28T06:14:15Z), image redis:8.12.2-trixie, engine Podman Engine 6.0.2, 20,000 requests, 20 clients, 64-byte values. Latencies in milliseconds.\n\n\n\n\n\n\n\n\n\n\n\n\n\nscenario\ntest\nrps\navg_latency_ms\np50_latency_ms\np95_latency_ms\np99_latency_ms\nmax_latency_ms\n\n\n\n\ncluster-set-get\nSET\n7,776.050\n2.125\n0.415\n10.751\n44.191\n124.927\n\n\ncluster-set-get\nGET\n10,723.860\n1.352\n0.167\n3.087\n40.991\n126.527\n\n\n\nRaw data (1 run(s)):\n\n20261228T061415Z: bench-20261228T061415Z-cluster-set-get.csv\n\n\n\n\n\n\n\n\n\n\n\n\nCluster state\nSnapshot check from run 20261228T061415Z (2026-12-28T06:14:15Z):\n\n\n\n\n\n\n\n\n\n\n\n\n\n\nnode\nengine\ncluster_state\ncluster_slots_assigned\ncluster_slots_ok\ncluster_known_nodes\ncluster_size\nrole\nredis_version\n\n\n\n\nhost\nPodman Engine 6.0.2\n\n\n\n\n\n\n\n\n\nredis-node-1\n\nok\n16384\n16384\n6\n3\nmaster\n8.12.2\n\n\nredis-node-2\n\n\n\n\n\n\nmaster\n8.12.2\n\n\nredis-node-3\n\n\n\n\n\n\nmaster\n8.12.2\n\n\nredis-node-4\n\n\n\n\n\n\nslave\n8.12.2\n\n\nredis-node-5\n\n\n\n\n\n\nslave\n8.12.2\n\n\nredis-node-6\n\n\n\n\n\n\nslave\n8.12.2",
+    "crumbs": [
+      "Topics",
+      "Cluster: 3 primaries, 3 replicas"
+    ]
+  },
+  {
+    "objectID": "topics/cluster/index.html#limitations",
+    "href": "topics/cluster/index.html#limitations",
+    "title": "Cluster: 3 primaries, 3 replicas",
+    "section": "Limitations",
+    "text": "Limitations\n\nAll six nodes and the benchmark client share one machine (inside the Docker Desktop VM on Windows), so the cluster gives no real extra hardware. Results show cluster overhead and behaviour, not real scaling.\nRuns are short and not repeated yet, so there is no measure of variation.\nFailover is not tested in this topic.\nPersistence is disabled.",
+    "crumbs": [
+      "Topics",
+      "Cluster: 3 primaries, 3 replicas"
+    ]
+  },
+  {
+    "objectID": "topics/cluster/index.html#references",
+    "href": "topics/cluster/index.html#references",
+    "title": "Cluster: 3 primaries, 3 replicas",
+    "section": "References",
+    "text": "References\n\n\nRedis Ltd. n.d.-a. CLUSTER INFO. Redis command reference. Accessed December 28, 2026. https://redis.io/docs/latest/commands/cluster-info/.\n\n\nRedis Ltd. n.d.-b. Redis Benchmark. Redis documentation. Accessed December 28, 2026. https://redis.io/docs/latest/operate/oss_and_stack/management/optimization/benchmarks/.\n\n\nRedis Ltd. n.d.-c. Redis Cluster Specification. Redis documentation. Accessed December 28, 2026. https://redis.io/docs/latest/operate/oss_and_stack/reference/cluster-spec/.\n\n\nRedis Ltd. n.d.-d. Scale with Redis Cluster. Redis documentation. Accessed December 28, 2026. https://redis.io/docs/latest/operate/oss_and_stack/management/scaling/.",
+    "crumbs": [
+      "Topics",
+      "Cluster: 3 primaries, 3 replicas"
+    ]
+  }
+]
