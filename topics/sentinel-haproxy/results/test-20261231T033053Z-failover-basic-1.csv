@@ -1,0 +1,26 @@
+run_id,timestamp_utc,engine,redis_image,haproxy_image,down_after_ms,scenario,variant,rep,kind,t_or_scope,subject,value
+20261231T033053Z,2026-12-31T03:30:53Z,Podman Engine 6.0.2,redis:8.12.2-trixie,haproxy:3.4.11,5000,failover,basic,1,E,0.173,pooled,ok:redis-1
+20261231T033053Z,2026-12-31T03:30:53Z,Podman Engine 6.0.2,redis:8.12.2-trixie,haproxy:3.4.11,5000,failover,basic,1,E,0.199,redis-1,role:master
+20261231T033053Z,2026-12-31T03:30:53Z,Podman Engine 6.0.2,redis:8.12.2-trixie,haproxy:3.4.11,5000,failover,basic,1,E,0.202,fresh,ok
+20261231T033053Z,2026-12-31T03:30:53Z,Podman Engine 6.0.2,redis:8.12.2-trixie,haproxy:3.4.11,5000,failover,basic,1,E,0.203,redis-2,role:slave
+20261231T033053Z,2026-12-31T03:30:53Z,Podman Engine 6.0.2,redis:8.12.2-trixie,haproxy:3.4.11,5000,failover,basic,1,E,0.205,redis-3,role:slave
+20261231T033053Z,2026-12-31T03:30:53Z,Podman Engine 6.0.2,redis:8.12.2-trixie,haproxy:3.4.11,5000,failover,basic,1,E,17.938,pooled,error:ConnectionError
+20261231T033053Z,2026-12-31T03:30:53Z,Podman Engine 6.0.2,redis:8.12.2-trixie,haproxy:3.4.11,5000,failover,basic,1,E,17.977,redis-1,role:down
+20261231T033053Z,2026-12-31T03:30:53Z,Podman Engine 6.0.2,redis:8.12.2-trixie,haproxy:3.4.11,5000,failover,basic,1,E,18.631,fresh,error:ConnectionError
+20261231T033053Z,2026-12-31T03:30:53Z,Podman Engine 6.0.2,redis:8.12.2-trixie,haproxy:3.4.11,5000,failover,basic,1,E,24.060,redis-2,role:master
+20261231T033053Z,2026-12-31T03:30:53Z,Podman Engine 6.0.2,redis:8.12.2-trixie,haproxy:3.4.11,5000,failover,basic,1,E,25.066,pooled,ok:redis-2
+20261231T033053Z,2026-12-31T03:30:53Z,Podman Engine 6.0.2,redis:8.12.2-trixie,haproxy:3.4.11,5000,failover,basic,1,E,25.077,fresh,ok
+20261231T033053Z,2026-12-31T03:30:53Z,Podman Engine 6.0.2,redis:8.12.2-trixie,haproxy:3.4.11,5000,failover,basic,1,S,all,final_primary,redis-2
+20261231T033053Z,2026-12-31T03:30:53Z,Podman Engine 6.0.2,redis:8.12.2-trixie,haproxy:3.4.11,5000,failover,basic,1,S,all,two_primaries_s,0.00
+20261231T033053Z,2026-12-31T03:30:53Z,Podman Engine 6.0.2,redis:8.12.2-trixie,haproxy:3.4.11,5000,failover,basic,1,S,pooled,acked,1580
+20261231T033053Z,2026-12-31T03:30:53Z,Podman Engine 6.0.2,redis:8.12.2-trixie,haproxy:3.4.11,5000,failover,basic,1,S,pooled,failed,189
+20261231T033053Z,2026-12-31T03:30:53Z,Podman Engine 6.0.2,redis:8.12.2-trixie,haproxy:3.4.11,5000,failover,basic,1,S,pooled,longest_gap_s,7.16
+20261231T033053Z,2026-12-31T03:30:53Z,Podman Engine 6.0.2,redis:8.12.2-trixie,haproxy:3.4.11,5000,failover,basic,1,S,pooled,errors,ConnectionError=189
+20261231T033053Z,2026-12-31T03:30:53Z,Podman Engine 6.0.2,redis:8.12.2-trixie,haproxy:3.4.11,5000,failover,basic,1,S,pooled,acked_but_lost,0
+20261231T033053Z,2026-12-31T03:30:53Z,Podman Engine 6.0.2,redis:8.12.2-trixie,haproxy:3.4.11,5000,failover,basic,1,S,pooled,lost_by_node,none
+20261231T033053Z,2026-12-31T03:30:53Z,Podman Engine 6.0.2,redis:8.12.2-trixie,haproxy:3.4.11,5000,failover,basic,1,S,fresh,acked,1062
+20261231T033053Z,2026-12-31T03:30:53Z,Podman Engine 6.0.2,redis:8.12.2-trixie,haproxy:3.4.11,5000,failover,basic,1,S,fresh,failed,180
+20261231T033053Z,2026-12-31T03:30:53Z,Podman Engine 6.0.2,redis:8.12.2-trixie,haproxy:3.4.11,5000,failover,basic,1,S,fresh,longest_gap_s,7.16
+20261231T033053Z,2026-12-31T03:30:53Z,Podman Engine 6.0.2,redis:8.12.2-trixie,haproxy:3.4.11,5000,failover,basic,1,S,fresh,errors,ConnectionError=180
+20261231T033053Z,2026-12-31T03:30:53Z,Podman Engine 6.0.2,redis:8.12.2-trixie,haproxy:3.4.11,5000,failover,basic,1,S,fresh,acked_but_lost,0
+20261231T033053Z,2026-12-31T03:30:53Z,Podman Engine 6.0.2,redis:8.12.2-trixie,haproxy:3.4.11,5000,failover,basic,1,S,fresh,lost_by_node,none

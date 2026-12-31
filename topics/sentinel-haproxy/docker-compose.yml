@@ -1,0 +1,161 @@
+# 3 Redis nodes (1 primary + 2 replicas), 3 Sentinels (quorum 2), 1 HAProxy.
+# Project name is set by run.sh; no ports are published.
+# Versions, limits and timings come from shared/versions.env and topic.env.
+
+x-redis: &redis
+  image: ${REDIS_IMAGE:?run through ./run.sh so shared/versions.env is loaded}
+  cpus: ${REDIS_CPUS}
+  mem_limit: ${REDIS_MEMORY}
+  # The config lives in /data so changes made by Sentinel survive a restart.
+  command: &redis-cmd
+    - sh
+    - -c
+    - |
+      if [ ! -f /data/redis.conf ]; then
+        cp /etc/redis-seed.conf /data/redis.conf
+        echo "replica-announce-ip $$ADDR" >> /data/redis.conf
+        [ "$$ADDR" = "${ADDR_1}" ] || echo "replicaof ${ADDR_1} 6379" >> /data/redis.conf
+      fi
+      exec docker-entrypoint.sh redis-server /data/redis.conf
+  configs:
+    - source: redis_conf
+      target: /etc/redis-seed.conf
+  healthcheck:
+    test: ["CMD", "redis-cli", "ping"]
+    interval: 5s
+    timeout: 2s
+    retries: 15
+
+x-sentinel: &sentinel
+  image: ${REDIS_IMAGE}
+  cpus: 0.25
+  mem_limit: 64m
+  command:
+    - sh
+    - -c
+    - |
+      [ -f /data/sentinel.conf ] || cp /etc/sentinel-seed.conf /data/sentinel.conf
+      exec docker-entrypoint.sh redis-server /data/sentinel.conf --sentinel
+  configs:
+    - source: sentinel_conf
+      target: /etc/sentinel-seed.conf
+  depends_on:
+    redis-1: { condition: service_healthy }
+    redis-2: { condition: service_healthy }
+    redis-3: { condition: service_healthy }
+  healthcheck:
+    test: ["CMD", "redis-cli", "-p", "26379", "ping"]
+    interval: 5s
+    timeout: 2s
+    retries: 15
+
+services:
+  redis-1:
+    <<: *redis
+    environment: { ADDR: "${ADDR_1}" }
+    networks: { default: { ipv4_address: "${NET}.11" } }
+  redis-2:
+    <<: *redis
+    environment: { ADDR: "${ADDR_2}" }
+    networks: { default: { ipv4_address: "${NET}.12" } }
+    depends_on:
+      redis-1: { condition: service_healthy }
+  redis-3:
+    <<: *redis
+    environment: { ADDR: "${ADDR_3}" }
+    networks: { default: { ipv4_address: "${NET}.13" } }
+    depends_on:
+      redis-1: { condition: service_healthy }
+
+  sentinel-1:
+    <<: *sentinel
+    networks: { default: { ipv4_address: "${NET}.21" } }
+  sentinel-2:
+    <<: *sentinel
+    networks: { default: { ipv4_address: "${NET}.22" } }
+  sentinel-3:
+    <<: *sentinel
+    networks: { default: { ipv4_address: "${NET}.23" } }
+
+  haproxy:
+    image: ${HAPROXY_IMAGE}
+    cpus: 0.5
+    mem_limit: 128m
+    networks: { default: { ipv4_address: "${NET}.10" } }
+    configs:
+      - source: haproxy_cfg
+        target: /usr/local/etc/haproxy/haproxy.cfg
+    depends_on:
+      redis-1: { condition: service_healthy }
+      redis-2: { condition: service_healthy }
+      redis-3: { condition: service_healthy }
+
+  # Clients. Only started by ./run.sh bench and ./run.sh test.
+  bench:
+    image: ${REDIS_IMAGE}
+    profiles: ["tools"]
+    cpus: ${BENCH_CPUS}
+    mem_limit: ${BENCH_MEMORY}
+  probe:
+    image: ${PROBE_IMAGE}
+    profiles: ["tools"]
+    cpus: 1.0
+    mem_limit: 256m
+
+# Fixed addresses: the engine's DNS forgets a stopped container's name, and
+# failed lookups block Sentinel (see the "dns" variant on the page).
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: ${NET}.0/24
+
+configs:
+  redis_conf:
+    content: |
+      port 6379
+      dir /data
+      save ""
+      appendonly no
+      protected-mode no
+      maxmemory ${REDIS_MAXMEMORY}
+      min-replicas-to-write ${MIN_REPLICAS_TO_WRITE}
+      min-replicas-max-lag 10
+
+  sentinel_conf:
+    content: |
+      port 26379
+      dir /data
+      protected-mode no
+      sentinel resolve-hostnames ${USE_HOSTNAMES}
+      sentinel announce-hostnames ${USE_HOSTNAMES}
+      sentinel monitor mymaster ${ADDR_1} 6379 2
+      sentinel down-after-milliseconds mymaster ${DOWN_AFTER_MS}
+      sentinel failover-timeout mymaster ${FAILOVER_TIMEOUT_MS}
+      sentinel parallel-syncs mymaster 1
+
+  haproxy_cfg:
+    content: |
+      global
+        log stdout format raw local0
+        maxconn 1000
+
+      defaults
+        mode tcp
+        log global
+        timeout connect 1s
+        timeout client 1h
+        timeout server 1h
+        timeout check 1s
+
+      # Only a node that passes the check below receives connections.
+      listen redis_write
+        bind :6379
+        option tcp-check
+        tcp-check connect
+        tcp-check send "info replication\r\n"
+        tcp-check expect ${HAPROXY_EXPECT}
+        default-server check inter 500ms fall 2 rise 2 init-state fully-down on-marked-down shutdown-sessions
+        server redis-1 ${NET}.11:6379
+        server redis-2 ${NET}.12:6379
+        server redis-3 ${NET}.13:6379
