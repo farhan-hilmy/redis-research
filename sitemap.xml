@@ -1,15 +1,19 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
-    <loc>https://farhan-hilmy.github.io/redis-research/topics/replication/index.html</loc>
-    <lastmod>2026-12-28T06:38:45.503Z</lastmod>
-  </url>
-  <url>
-    <loc>https://farhan-hilmy.github.io/redis-research/index.html</loc>
-    <lastmod>2026-12-28T06:38:45.502Z</lastmod>
+    <loc>https://farhan-hilmy.github.io/redis-research/topics/sentinel-haproxy/index.html</loc>
+    <lastmod>2026-12-31T03:36:24.485Z</lastmod>
   </url>
   <url>
     <loc>https://farhan-hilmy.github.io/redis-research/topics/cluster/index.html</loc>
-    <lastmod>2026-12-28T06:38:45.503Z</lastmod>
+    <lastmod>2026-12-31T03:36:24.484Z</lastmod>
+  </url>
+  <url>
+    <loc>https://farhan-hilmy.github.io/redis-research/index.html</loc>
+    <lastmod>2026-12-31T03:36:24.483Z</lastmod>
+  </url>
+  <url>
+    <loc>https://farhan-hilmy.github.io/redis-research/topics/replication/index.html</loc>
+    <lastmod>2026-12-31T03:36:24.484Z</lastmod>
   </url>
 </urlset>

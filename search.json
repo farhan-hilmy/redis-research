@@ -1,110 +1,90 @@
 [
   {
-    "objectID": "topics/replication/index.html",
-    "href": "topics/replication/index.html",
-    "title": "Replication: 1 primary, 2 replicas",
+    "objectID": "topics/sentinel-haproxy/index.html",
+    "href": "topics/sentinel-haproxy/index.html",
+    "title": "Failover: replicas, Sentinel and HAProxy",
     "section": "",
-    "text": "Status: running",
+    "text": "Status: planned",
     "crumbs": [
       "Topics",
-      "Replication: 1 primary, 2 replicas"
+      "Failover: replicas, Sentinel and HAProxy"
     ]
   },
   {
-    "objectID": "topics/replication/index.html#question",
-    "href": "topics/replication/index.html#question",
-    "title": "Replication: 1 primary, 2 replicas",
+    "objectID": "topics/sentinel-haproxy/index.html#question",
+    "href": "topics/sentinel-haproxy/index.html#question",
+    "title": "Failover: replicas, Sentinel and HAProxy",
     "section": "Question",
-    "text": "Question\nWith one primary and two replicas, each limited to the CPU and memory in shared/versions.env:\n\nDo both replicas connect and stay in sync (link up)?\nWhat throughput and latency does a short SET benchmark on the primary and a short GET benchmark on a replica show?\nRight after the write benchmark, how far apart are the primary’s and the replicas’ replication offsets?",
+    "text": "Question\n\nNot written yet.",
     "crumbs": [
       "Topics",
-      "Replication: 1 primary, 2 replicas"
+      "Failover: replicas, Sentinel and HAProxy"
     ]
   },
   {
-    "objectID": "topics/replication/index.html#background",
-    "href": "topics/replication/index.html#background",
-    "title": "Replication: 1 primary, 2 replicas",
+    "objectID": "topics/sentinel-haproxy/index.html#background",
+    "href": "topics/sentinel-haproxy/index.html#background",
+    "title": "Failover: replicas, Sentinel and HAProxy",
     "section": "Background",
-    "text": "Background\nRedis replication lets replica instances be exact copies of a primary. By default it is asynchronous: the primary does not wait for replicas to confirm each write. Replicas are read-only by default, and a replica that briefly loses its link tries a partial resynchronization using the replication ID and offset (Redis Ltd., n.d.-c). The INFO replication section reports each node’s role, the number of connected replicas, the link status and the replication offsets used in this topic (Redis Ltd., n.d.-a).",
+    "text": "Background\n\nNot written yet.",
     "crumbs": [
       "Topics",
-      "Replication: 1 primary, 2 replicas"
+      "Failover: replicas, Sentinel and HAProxy"
     ]
   },
   {
-    "objectID": "topics/replication/index.html#setup",
-    "href": "topics/replication/index.html#setup",
-    "title": "Replication: 1 primary, 2 replicas",
+    "objectID": "topics/sentinel-haproxy/index.html#setup",
+    "href": "topics/sentinel-haproxy/index.html#setup",
+    "title": "Failover: replicas, Sentinel and HAProxy",
     "section": "Setup",
-    "text": "Setup\nRun everything from this folder:\n./run.sh up      # start, wait until healthy and both replicas are synced\n./run.sh bench   # health check + short benchmarks, saves CSV to results/\n./run.sh down    # stop and clean up\nDocker project name: redis-research-replication. Image and resource limits come from shared/versions.env; benchmark size from shared/benchmark/bench.env. Persistence is off (--save \"\", --appendonly no). No ports are published: the benchmark runs from a separate bench container on the same Docker network.\n# Replication: 1 primary, 2 replicas, plus a benchmark client.\n# Project name is set by run.sh (redis-research-replication); no ports are\n# published. Versions and limits come from shared/versions.env.\n\nx-redis: &redis\n  image: ${REDIS_IMAGE:?run through ./run.sh so shared/versions.env is loaded}\n  cpus: ${REDIS_CPUS}\n  mem_limit: ${REDIS_MEMORY}\n  healthcheck:\n    test: [\"CMD\", \"redis-cli\", \"ping\"]\n    interval: 2s\n    timeout: 2s\n    retries: 15\n\nservices:\n  primary:\n    &lt;&lt;: *redis\n    command: [\"redis-server\", \"--save\", \"\", \"--appendonly\", \"no\",\n              \"--maxmemory\", \"${REDIS_MAXMEMORY}\"]\n\n  replica-1:\n    &lt;&lt;: *redis\n    command: [\"redis-server\", \"--save\", \"\", \"--appendonly\", \"no\",\n              \"--maxmemory\", \"${REDIS_MAXMEMORY}\",\n              \"--replicaof\", \"primary\", \"6379\"]\n    depends_on:\n      primary: { condition: service_healthy }\n\n  replica-2:\n    &lt;&lt;: *redis\n    command: [\"redis-server\", \"--save\", \"\", \"--appendonly\", \"no\",\n              \"--maxmemory\", \"${REDIS_MAXMEMORY}\",\n              \"--replicaof\", \"primary\", \"6379\"]\n    depends_on:\n      primary: { condition: service_healthy }\n\n  # Benchmark client, separate from the servers. Only started by ./run.sh bench.\n  bench:\n    image: ${REDIS_IMAGE}\n    profiles: [\"tools\"]\n    cpus: ${BENCH_CPUS}\n    mem_limit: ${BENCH_MEMORY}",
+    "text": "Setup\nRun everything from this folder:\n./run.sh up      # start and wait until healthy\n./run.sh bench   # health check + short benchmark, saves CSV to results/\n./run.sh down    # stop and clean up\nDocker project name: redis-research-&lt;this folder name&gt;. Image and resource limits come from shared/versions.env.\n# 3 Redis nodes (1 primary + 2 replicas), 3 Sentinels (quorum 2), 1 HAProxy.\n# Project name is set by run.sh; no ports are published.\n# Versions, limits and timings come from shared/versions.env and topic.env.\n\nx-redis: &redis\n  image: ${REDIS_IMAGE:?run through ./run.sh so shared/versions.env is loaded}\n  cpus: ${REDIS_CPUS}\n  mem_limit: ${REDIS_MEMORY}\n  # The config lives in /data so changes made by Sentinel survive a restart.\n  command: &redis-cmd\n    - sh\n    - -c\n    - |\n      if [ ! -f /data/redis.conf ]; then\n        cp /etc/redis-seed.conf /data/redis.conf\n        echo \"replica-announce-ip $$ADDR\" &gt;&gt; /data/redis.conf\n        [ \"$$ADDR\" = \"${ADDR_1}\" ] || echo \"replicaof ${ADDR_1} 6379\" &gt;&gt; /data/redis.conf\n      fi\n      exec docker-entrypoint.sh redis-server /data/redis.conf\n  configs:\n    - source: redis_conf\n      target: /etc/redis-seed.conf\n  healthcheck:\n    test: [\"CMD\", \"redis-cli\", \"ping\"]\n    interval: 5s\n    timeout: 2s\n    retries: 15\n\nx-sentinel: &sentinel\n  image: ${REDIS_IMAGE}\n  cpus: 0.25\n  mem_limit: 64m\n  command:\n    - sh\n    - -c\n    - |\n      [ -f /data/sentinel.conf ] || cp /etc/sentinel-seed.conf /data/sentinel.conf\n      exec docker-entrypoint.sh redis-server /data/sentinel.conf --sentinel\n  configs:\n    - source: sentinel_conf\n      target: /etc/sentinel-seed.conf\n  depends_on:\n    redis-1: { condition: service_healthy }\n    redis-2: { condition: service_healthy }\n    redis-3: { condition: service_healthy }\n  healthcheck:\n    test: [\"CMD\", \"redis-cli\", \"-p\", \"26379\", \"ping\"]\n    interval: 5s\n    timeout: 2s\n    retries: 15\n\nservices:\n  redis-1:\n    &lt;&lt;: *redis\n    environment: { ADDR: \"${ADDR_1}\" }\n    networks: { default: { ipv4_address: \"${NET}.11\" } }\n  redis-2:\n    &lt;&lt;: *redis\n    environment: { ADDR: \"${ADDR_2}\" }\n    networks: { default: { ipv4_address: \"${NET}.12\" } }\n    depends_on:\n      redis-1: { condition: service_healthy }\n  redis-3:\n    &lt;&lt;: *redis\n    environment: { ADDR: \"${ADDR_3}\" }\n    networks: { default: { ipv4_address: \"${NET}.13\" } }\n    depends_on:\n      redis-1: { condition: service_healthy }\n\n  sentinel-1:\n    &lt;&lt;: *sentinel\n    networks: { default: { ipv4_address: \"${NET}.21\" } }\n  sentinel-2:\n    &lt;&lt;: *sentinel\n    networks: { default: { ipv4_address: \"${NET}.22\" } }\n  sentinel-3:\n    &lt;&lt;: *sentinel\n    networks: { default: { ipv4_address: \"${NET}.23\" } }\n\n  haproxy:\n    image: ${HAPROXY_IMAGE}\n    cpus: 0.5\n    mem_limit: 128m\n    networks: { default: { ipv4_address: \"${NET}.10\" } }\n    configs:\n      - source: haproxy_cfg\n        target: /usr/local/etc/haproxy/haproxy.cfg\n    depends_on:\n      redis-1: { condition: service_healthy }\n      redis-2: { condition: service_healthy }\n      redis-3: { condition: service_healthy }\n\n  # Clients. Only started by ./run.sh bench and ./run.sh test.\n  bench:\n    image: ${REDIS_IMAGE}\n    profiles: [\"tools\"]\n    cpus: ${BENCH_CPUS}\n    mem_limit: ${BENCH_MEMORY}\n  probe:\n    image: ${PROBE_IMAGE}\n    profiles: [\"tools\"]\n    cpus: 1.0\n    mem_limit: 256m\n\n# Fixed addresses: the engine's DNS forgets a stopped container's name, and\n# failed lookups block Sentinel (see the \"dns\" variant on the page).\nnetworks:\n  default:\n    ipam:\n      config:\n        - subnet: ${NET}.0/24\n\nconfigs:\n  redis_conf:\n    content: |\n      port 6379\n      dir /data\n      save \"\"\n      appendonly no\n      protected-mode no\n      maxmemory ${REDIS_MAXMEMORY}\n      min-replicas-to-write ${MIN_REPLICAS_TO_WRITE}\n      min-replicas-max-lag 10\n\n  sentinel_conf:\n    content: |\n      port 26379\n      dir /data\n      protected-mode no\n      sentinel resolve-hostnames ${USE_HOSTNAMES}\n      sentinel announce-hostnames ${USE_HOSTNAMES}\n      sentinel monitor mymaster ${ADDR_1} 6379 2\n      sentinel down-after-milliseconds mymaster ${DOWN_AFTER_MS}\n      sentinel failover-timeout mymaster ${FAILOVER_TIMEOUT_MS}\n      sentinel parallel-syncs mymaster 1\n\n  haproxy_cfg:\n    content: |\n      global\n        log stdout format raw local0\n        maxconn 1000\n\n      defaults\n        mode tcp\n        log global\n        timeout connect 1s\n        timeout client 1h\n        timeout server 1h\n        timeout check 1s\n\n      # Only a node that passes the check below receives connections.\n      listen redis_write\n        bind :6379\n        option tcp-check\n        tcp-check connect\n        tcp-check send \"info replication\\r\\n\"\n        tcp-check expect ${HAPROXY_EXPECT}\n        default-server check inter 500ms fall 2 rise 2 init-state fully-down on-marked-down shutdown-sessions\n        server redis-1 ${NET}.11:6379\n        server redis-2 ${NET}.12:6379\n        server redis-3 ${NET}.13:6379",
     "crumbs": [
       "Topics",
-      "Replication: 1 primary, 2 replicas"
+      "Failover: replicas, Sentinel and HAProxy"
     ]
   },
   {
-    "objectID": "topics/replication/index.html#method",
-    "href": "topics/replication/index.html#method",
-    "title": "Replication: 1 primary, 2 replicas",
+    "objectID": "topics/sentinel-haproxy/index.html#method",
+    "href": "topics/sentinel-haproxy/index.html#method",
+    "title": "Failover: replicas, Sentinel and HAProxy",
     "section": "Method",
-    "text": "Method\n\n./run.sh up starts the three servers and waits until both replicas report master_link_status:up.\nThe health check requires role:master and connected_slaves:2 on the primary and role:slave with link up on each replica. It saves the raw INFO server replication output of every node to results/health-*.csv.\nredis-benchmark (Redis Ltd., n.d.-b) runs from the bench container: SET against primary, then GET against replica-1. Raw CSV output goes to results/bench-*.csv.\nStraight after the benchmarks, a second INFO replication snapshot (after-bench) records the replication offsets.",
+    "text": "Method\n\nNot written yet.",
     "crumbs": [
       "Topics",
-      "Replication: 1 primary, 2 replicas"
+      "Failover: replicas, Sentinel and HAProxy"
     ]
   },
   {
-    "objectID": "topics/replication/index.html#results",
-    "href": "topics/replication/index.html#results",
-    "title": "Replication: 1 primary, 2 replicas",
+    "objectID": "topics/sentinel-haproxy/index.html#results",
+    "href": "topics/sentinel-haproxy/index.html#results",
+    "title": "Failover: replicas, Sentinel and HAProxy",
     "section": "Results",
-    "text": "Results\n\nBenchmarks\nLatest run 20261228T054109Z (2026-12-28T05:41:09Z), image redis:8.12.2-trixie, engine Podman Engine 6.0.2, 20,000 requests, 20 clients, 64-byte values. Latencies in milliseconds.\n\n\n\n\n\n\n\n\n\n\n\n\n\nscenario\ntest\nrps\navg_latency_ms\np50_latency_ms\np95_latency_ms\np99_latency_ms\nmax_latency_ms\n\n\n\n\nprimary-write\nSET\n17,667.850\n0.988\n0.351\n1.207\n26.783\n57.023\n\n\nreplica-read\nGET\n23,337.220\n0.667\n0.263\n1.087\n6.039\n39.263\n\n\n\nRaw data (1 run(s)):\n\n20261228T054109Z: bench-20261228T054109Z-primary-write.csv, bench-20261228T054109Z-replica-read.csv\n\n\n\n\n\n\n\n\n\n\n\n\nReplication state\nSnapshot after-bench from run 20261228T054109Z (2026-12-28T05:41:09Z):\n\n\n\n\n\n\n\n\n\n\n\n\n\nnode\nengine\nrole\nredis_version\nconnected_slaves\nmaster_link_status\nmaster_repl_offset\nslave_repl_offset\n\n\n\n\nhost\nPodman Engine 6.0.2\n\n\n\n\n\n\n\n\nprimary\n\nmaster\n8.12.2\n2\n\n2140401\n\n\n\nreplica-1\n\nslave\n8.12.2\n0\nup\n2140401\n2140401\n\n\nreplica-2\n\nslave\n8.12.2\n0\nup\n2140401\n2140401\n\n\n\nSnapshot check from run 20261228T054109Z (2026-12-28T05:41:09Z):\n\n\n\n\n\n\n\n\n\n\n\n\n\nnode\nengine\nrole\nredis_version\nconnected_slaves\nmaster_link_status\nmaster_repl_offset\nslave_repl_offset\n\n\n\n\nhost\nPodman Engine 6.0.2\n\n\n\n\n\n\n\n\nprimary\n\nmaster\n8.12.2\n2\n\n350\n\n\n\nreplica-1\n\nslave\n8.12.2\n0\nup\n350\n350\n\n\nreplica-2\n\nslave\n8.12.2\n0\nup\n350\n350",
+    "text": "Results\nNot measured yet. There are no result files in results/ for this topic.",
     "crumbs": [
       "Topics",
-      "Replication: 1 primary, 2 replicas"
+      "Failover: replicas, Sentinel and HAProxy"
     ]
   },
   {
-    "objectID": "topics/replication/index.html#limitations",
-    "href": "topics/replication/index.html#limitations",
-    "title": "Replication: 1 primary, 2 replicas",
+    "objectID": "topics/sentinel-haproxy/index.html#limitations",
+    "href": "topics/sentinel-haproxy/index.html#limitations",
+    "title": "Failover: replicas, Sentinel and HAProxy",
     "section": "Limitations",
-    "text": "Limitations\n\nAll containers and the benchmark client share one machine. Docker Desktop on Windows also runs containers inside a VM, so numbers are not comparable to dedicated servers.\nRuns are short (see shared/benchmark/bench.env) and not repeated yet, so there is no measure of run-to-run variation.\nPersistence is disabled. With RDB or AOF enabled, results can differ.\nAn offset snapshot is a single moment. It is not a continuous lag measurement.",
+    "text": "Limitations\n\nNot written yet.",
     "crumbs": [
       "Topics",
-      "Replication: 1 primary, 2 replicas"
+      "Failover: replicas, Sentinel and HAProxy"
     ]
   },
   {
-    "objectID": "topics/replication/index.html#references",
-    "href": "topics/replication/index.html#references",
-    "title": "Replication: 1 primary, 2 replicas",
+    "objectID": "topics/sentinel-haproxy/index.html#references",
+    "href": "topics/sentinel-haproxy/index.html#references",
+    "title": "Failover: replicas, Sentinel and HAProxy",
     "section": "References",
-    "text": "References\n\n\nRedis Ltd. n.d.-a. INFO. Redis command reference. Accessed December 28, 2026. https://redis.io/docs/latest/commands/info/.\n\n\nRedis Ltd. n.d.-b. Redis Benchmark. Redis documentation. Accessed December 28, 2026. https://redis.io/docs/latest/operate/oss_and_stack/management/optimization/benchmarks/.\n\n\nRedis Ltd. n.d.-c. Redis Replication. Redis documentation. Accessed December 28, 2026. https://redis.io/docs/latest/operate/oss_and_stack/management/replication/.",
+    "text": "References",
     "crumbs": [
       "Topics",
-      "Replication: 1 primary, 2 replicas"
-    ]
-  },
-  {
-    "objectID": "index.html",
-    "href": "index.html",
-    "title": "Redis Research",
-    "section": "",
-    "text": "Each topic asks one question about Redis, runs it in its own Docker project, and saves the raw measurements as CSV in the topic’s results/ folder. Numbers on these pages come only from those files. If a topic has no files yet, it says Not measured yet.\nStatus meanings: planned (written, not run yet), running (measurements in progress), done (finished and written up).",
-    "crumbs": [
-      "Home"
-    ]
-  },
-  {
-    "objectID": "index.html#topics",
-    "href": "index.html#topics",
-    "title": "Redis Research",
-    "section": "Topics",
-    "text": "Topics",
-    "crumbs": [
-      "Home"
+      "Failover: replicas, Sentinel and HAProxy"
     ]
   },
   {
@@ -193,6 +173,114 @@
     "crumbs": [
       "Topics",
       "Cluster: 3 primaries, 3 replicas"
+    ]
+  },
+  {
+    "objectID": "index.html",
+    "href": "index.html",
+    "title": "Redis Research",
+    "section": "",
+    "text": "Each topic asks one question about Redis, runs it in its own Docker project, and saves the raw measurements as CSV in the topic’s results/ folder. Numbers on these pages come only from those files. If a topic has no files yet, it says Not measured yet.\nStatus meanings: planned (written, not run yet), running (measurements in progress), done (finished and written up).",
+    "crumbs": [
+      "Home"
+    ]
+  },
+  {
+    "objectID": "index.html#topics",
+    "href": "index.html#topics",
+    "title": "Redis Research",
+    "section": "Topics",
+    "text": "Topics",
+    "crumbs": [
+      "Home"
+    ]
+  },
+  {
+    "objectID": "topics/replication/index.html",
+    "href": "topics/replication/index.html",
+    "title": "Replication: 1 primary, 2 replicas",
+    "section": "",
+    "text": "Status: running",
+    "crumbs": [
+      "Topics",
+      "Replication: 1 primary, 2 replicas"
+    ]
+  },
+  {
+    "objectID": "topics/replication/index.html#question",
+    "href": "topics/replication/index.html#question",
+    "title": "Replication: 1 primary, 2 replicas",
+    "section": "Question",
+    "text": "Question\nWith one primary and two replicas, each limited to the CPU and memory in shared/versions.env:\n\nDo both replicas connect and stay in sync (link up)?\nWhat throughput and latency does a short SET benchmark on the primary and a short GET benchmark on a replica show?\nRight after the write benchmark, how far apart are the primary’s and the replicas’ replication offsets?",
+    "crumbs": [
+      "Topics",
+      "Replication: 1 primary, 2 replicas"
+    ]
+  },
+  {
+    "objectID": "topics/replication/index.html#background",
+    "href": "topics/replication/index.html#background",
+    "title": "Replication: 1 primary, 2 replicas",
+    "section": "Background",
+    "text": "Background\nRedis replication lets replica instances be exact copies of a primary. By default it is asynchronous: the primary does not wait for replicas to confirm each write. Replicas are read-only by default, and a replica that briefly loses its link tries a partial resynchronization using the replication ID and offset (Redis Ltd., n.d.-c). The INFO replication section reports each node’s role, the number of connected replicas, the link status and the replication offsets used in this topic (Redis Ltd., n.d.-a).",
+    "crumbs": [
+      "Topics",
+      "Replication: 1 primary, 2 replicas"
+    ]
+  },
+  {
+    "objectID": "topics/replication/index.html#setup",
+    "href": "topics/replication/index.html#setup",
+    "title": "Replication: 1 primary, 2 replicas",
+    "section": "Setup",
+    "text": "Setup\nRun everything from this folder:\n./run.sh up      # start, wait until healthy and both replicas are synced\n./run.sh bench   # health check + short benchmarks, saves CSV to results/\n./run.sh down    # stop and clean up\nDocker project name: redis-research-replication. Image and resource limits come from shared/versions.env; benchmark size from shared/benchmark/bench.env. Persistence is off (--save \"\", --appendonly no). No ports are published: the benchmark runs from a separate bench container on the same Docker network.\n# Replication: 1 primary, 2 replicas, plus a benchmark client.\n# Project name is set by run.sh (redis-research-replication); no ports are\n# published. Versions and limits come from shared/versions.env.\n\nx-redis: &redis\n  image: ${REDIS_IMAGE:?run through ./run.sh so shared/versions.env is loaded}\n  cpus: ${REDIS_CPUS}\n  mem_limit: ${REDIS_MEMORY}\n  healthcheck:\n    test: [\"CMD\", \"redis-cli\", \"ping\"]\n    interval: 2s\n    timeout: 2s\n    retries: 15\n\nservices:\n  primary:\n    &lt;&lt;: *redis\n    command: [\"redis-server\", \"--save\", \"\", \"--appendonly\", \"no\",\n              \"--maxmemory\", \"${REDIS_MAXMEMORY}\"]\n\n  replica-1:\n    &lt;&lt;: *redis\n    command: [\"redis-server\", \"--save\", \"\", \"--appendonly\", \"no\",\n              \"--maxmemory\", \"${REDIS_MAXMEMORY}\",\n              \"--replicaof\", \"primary\", \"6379\"]\n    depends_on:\n      primary: { condition: service_healthy }\n\n  replica-2:\n    &lt;&lt;: *redis\n    command: [\"redis-server\", \"--save\", \"\", \"--appendonly\", \"no\",\n              \"--maxmemory\", \"${REDIS_MAXMEMORY}\",\n              \"--replicaof\", \"primary\", \"6379\"]\n    depends_on:\n      primary: { condition: service_healthy }\n\n  # Benchmark client, separate from the servers. Only started by ./run.sh bench.\n  bench:\n    image: ${REDIS_IMAGE}\n    profiles: [\"tools\"]\n    cpus: ${BENCH_CPUS}\n    mem_limit: ${BENCH_MEMORY}",
+    "crumbs": [
+      "Topics",
+      "Replication: 1 primary, 2 replicas"
+    ]
+  },
+  {
+    "objectID": "topics/replication/index.html#method",
+    "href": "topics/replication/index.html#method",
+    "title": "Replication: 1 primary, 2 replicas",
+    "section": "Method",
+    "text": "Method\n\n./run.sh up starts the three servers and waits until both replicas report master_link_status:up.\nThe health check requires role:master and connected_slaves:2 on the primary and role:slave with link up on each replica. It saves the raw INFO server replication output of every node to results/health-*.csv.\nredis-benchmark (Redis Ltd., n.d.-b) runs from the bench container: SET against primary, then GET against replica-1. Raw CSV output goes to results/bench-*.csv.\nStraight after the benchmarks, a second INFO replication snapshot (after-bench) records the replication offsets.",
+    "crumbs": [
+      "Topics",
+      "Replication: 1 primary, 2 replicas"
+    ]
+  },
+  {
+    "objectID": "topics/replication/index.html#results",
+    "href": "topics/replication/index.html#results",
+    "title": "Replication: 1 primary, 2 replicas",
+    "section": "Results",
+    "text": "Results\n\nBenchmarks\nLatest run 20261228T054109Z (2026-12-28T05:41:09Z), image redis:8.12.2-trixie, engine Podman Engine 6.0.2, 20,000 requests, 20 clients, 64-byte values. Latencies in milliseconds.\n\n\n\n\n\n\n\n\n\n\n\n\n\nscenario\ntest\nrps\navg_latency_ms\np50_latency_ms\np95_latency_ms\np99_latency_ms\nmax_latency_ms\n\n\n\n\nprimary-write\nSET\n17,667.850\n0.988\n0.351\n1.207\n26.783\n57.023\n\n\nreplica-read\nGET\n23,337.220\n0.667\n0.263\n1.087\n6.039\n39.263\n\n\n\nRaw data (1 run(s)):\n\n20261228T054109Z: bench-20261228T054109Z-primary-write.csv, bench-20261228T054109Z-replica-read.csv\n\n\n\n\n\n\n\n\n\n\n\n\nReplication state\nSnapshot after-bench from run 20261228T054109Z (2026-12-28T05:41:09Z):\n\n\n\n\n\n\n\n\n\n\n\n\n\nnode\nengine\nrole\nredis_version\nconnected_slaves\nmaster_link_status\nmaster_repl_offset\nslave_repl_offset\n\n\n\n\nhost\nPodman Engine 6.0.2\n\n\n\n\n\n\n\n\nprimary\n\nmaster\n8.12.2\n2\n\n2140401\n\n\n\nreplica-1\n\nslave\n8.12.2\n0\nup\n2140401\n2140401\n\n\nreplica-2\n\nslave\n8.12.2\n0\nup\n2140401\n2140401\n\n\n\nSnapshot check from run 20261228T054109Z (2026-12-28T05:41:09Z):\n\n\n\n\n\n\n\n\n\n\n\n\n\nnode\nengine\nrole\nredis_version\nconnected_slaves\nmaster_link_status\nmaster_repl_offset\nslave_repl_offset\n\n\n\n\nhost\nPodman Engine 6.0.2\n\n\n\n\n\n\n\n\nprimary\n\nmaster\n8.12.2\n2\n\n350\n\n\n\nreplica-1\n\nslave\n8.12.2\n0\nup\n350\n350\n\n\nreplica-2\n\nslave\n8.12.2\n0\nup\n350\n350",
+    "crumbs": [
+      "Topics",
+      "Replication: 1 primary, 2 replicas"
+    ]
+  },
+  {
+    "objectID": "topics/replication/index.html#limitations",
+    "href": "topics/replication/index.html#limitations",
+    "title": "Replication: 1 primary, 2 replicas",
+    "section": "Limitations",
+    "text": "Limitations\n\nAll containers and the benchmark client share one machine. Docker Desktop on Windows also runs containers inside a VM, so numbers are not comparable to dedicated servers.\nRuns are short (see shared/benchmark/bench.env) and not repeated yet, so there is no measure of run-to-run variation.\nPersistence is disabled. With RDB or AOF enabled, results can differ.\nAn offset snapshot is a single moment. It is not a continuous lag measurement.",
+    "crumbs": [
+      "Topics",
+      "Replication: 1 primary, 2 replicas"
+    ]
+  },
+  {
+    "objectID": "topics/replication/index.html#references",
+    "href": "topics/replication/index.html#references",
+    "title": "Replication: 1 primary, 2 replicas",
+    "section": "References",
+    "text": "References\n\n\nRedis Ltd. n.d.-a. INFO. Redis command reference. Accessed December 28, 2026. https://redis.io/docs/latest/commands/info/.\n\n\nRedis Ltd. n.d.-b. Redis Benchmark. Redis documentation. Accessed December 28, 2026. https://redis.io/docs/latest/operate/oss_and_stack/management/optimization/benchmarks/.\n\n\nRedis Ltd. n.d.-c. Redis Replication. Redis documentation. Accessed December 28, 2026. https://redis.io/docs/latest/operate/oss_and_stack/management/replication/.",
+    "crumbs": [
+      "Topics",
+      "Replication: 1 primary, 2 replicas"
     ]
   }
 ]

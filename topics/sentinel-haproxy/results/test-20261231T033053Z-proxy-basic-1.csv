@@ -1,0 +1,23 @@
+run_id,timestamp_utc,engine,redis_image,haproxy_image,down_after_ms,scenario,variant,rep,kind,t_or_scope,subject,value
+20261231T033053Z,2026-12-31T03:30:53Z,Podman Engine 6.0.2,redis:8.12.2-trixie,haproxy:3.4.11,5000,proxy,basic,1,E,0.156,redis-1,role:master
+20261231T033053Z,2026-12-31T03:30:53Z,Podman Engine 6.0.2,redis:8.12.2-trixie,haproxy:3.4.11,5000,proxy,basic,1,E,0.157,fresh,ok
+20261231T033053Z,2026-12-31T03:30:53Z,Podman Engine 6.0.2,redis:8.12.2-trixie,haproxy:3.4.11,5000,proxy,basic,1,E,0.157,redis-2,role:slave
+20261231T033053Z,2026-12-31T03:30:53Z,Podman Engine 6.0.2,redis:8.12.2-trixie,haproxy:3.4.11,5000,proxy,basic,1,E,0.159,redis-3,role:slave
+20261231T033053Z,2026-12-31T03:30:53Z,Podman Engine 6.0.2,redis:8.12.2-trixie,haproxy:3.4.11,5000,proxy,basic,1,E,0.191,pooled,ok:redis-1
+20261231T033053Z,2026-12-31T03:30:53Z,Podman Engine 6.0.2,redis:8.12.2-trixie,haproxy:3.4.11,5000,proxy,basic,1,E,13.859,pooled,error:ConnectionResetError
+20261231T033053Z,2026-12-31T03:30:53Z,Podman Engine 6.0.2,redis:8.12.2-trixie,haproxy:3.4.11,5000,proxy,basic,1,E,13.865,fresh,error:ConnectionRefusedError
+20261231T033053Z,2026-12-31T03:30:53Z,Podman Engine 6.0.2,redis:8.12.2-trixie,haproxy:3.4.11,5000,proxy,basic,1,E,13.880,pooled,error:ConnectionRefusedError
+20261231T033053Z,2026-12-31T03:30:53Z,Podman Engine 6.0.2,redis:8.12.2-trixie,haproxy:3.4.11,5000,proxy,basic,1,S,all,final_primary,redis-1
+20261231T033053Z,2026-12-31T03:30:53Z,Podman Engine 6.0.2,redis:8.12.2-trixie,haproxy:3.4.11,5000,proxy,basic,1,S,all,two_primaries_s,0.00
+20261231T033053Z,2026-12-31T03:30:53Z,Podman Engine 6.0.2,redis:8.12.2-trixie,haproxy:3.4.11,5000,proxy,basic,1,S,pooled,acked,553
+20261231T033053Z,2026-12-31T03:30:53Z,Podman Engine 6.0.2,redis:8.12.2-trixie,haproxy:3.4.11,5000,proxy,basic,1,S,pooled,failed,265
+20261231T033053Z,2026-12-31T03:30:53Z,Podman Engine 6.0.2,redis:8.12.2-trixie,haproxy:3.4.11,5000,proxy,basic,1,S,pooled,longest_gap_s,6.16
+20261231T033053Z,2026-12-31T03:30:53Z,Podman Engine 6.0.2,redis:8.12.2-trixie,haproxy:3.4.11,5000,proxy,basic,1,S,pooled,errors,ConnectionRefusedError=264 ConnectionResetError=1
+20261231T033053Z,2026-12-31T03:30:53Z,Podman Engine 6.0.2,redis:8.12.2-trixie,haproxy:3.4.11,5000,proxy,basic,1,S,pooled,acked_but_lost,0
+20261231T033053Z,2026-12-31T03:30:53Z,Podman Engine 6.0.2,redis:8.12.2-trixie,haproxy:3.4.11,5000,proxy,basic,1,S,pooled,lost_by_node,none
+20261231T033053Z,2026-12-31T03:30:53Z,Podman Engine 6.0.2,redis:8.12.2-trixie,haproxy:3.4.11,5000,proxy,basic,1,S,fresh,acked,359
+20261231T033053Z,2026-12-31T03:30:53Z,Podman Engine 6.0.2,redis:8.12.2-trixie,haproxy:3.4.11,5000,proxy,basic,1,S,fresh,failed,265
+20261231T033053Z,2026-12-31T03:30:53Z,Podman Engine 6.0.2,redis:8.12.2-trixie,haproxy:3.4.11,5000,proxy,basic,1,S,fresh,longest_gap_s,6.16
+20261231T033053Z,2026-12-31T03:30:53Z,Podman Engine 6.0.2,redis:8.12.2-trixie,haproxy:3.4.11,5000,proxy,basic,1,S,fresh,errors,ConnectionRefusedError=265
+20261231T033053Z,2026-12-31T03:30:53Z,Podman Engine 6.0.2,redis:8.12.2-trixie,haproxy:3.4.11,5000,proxy,basic,1,S,fresh,acked_but_lost,0
+20261231T033053Z,2026-12-31T03:30:53Z,Podman Engine 6.0.2,redis:8.12.2-trixie,haproxy:3.4.11,5000,proxy,basic,1,S,fresh,lost_by_node,none

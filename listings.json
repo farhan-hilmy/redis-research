@@ -2,6 +2,7 @@
   {
     "listing": "/index.html",
     "items": [
+      "/topics/sentinel-haproxy/index.html",
       "/topics/cluster/index.html",
       "/topics/replication/index.html"
     ]
